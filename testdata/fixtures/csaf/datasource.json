@@ -1,0 +1,19 @@
+{
+	"id": "redhat-csaf",
+	"name": "RedHat Enterprise Linux CSAF",
+	"raw": [
+		{
+			"url": "ghcr.io/vulsio/vuls-data-db:vuls-data-raw-redhat-csaf",
+			"commit": "69514f705abef5c67a216710035fffe2457b3c90",
+			"date": "2026-12-03T15:20:09Z"
+		},
+		{
+			"url": "ghcr.io/vulsio/vuls-data-db:vuls-data-raw-redhat-repository-to-cpe",
+			"commit": "2ad56af96946dce42cde5e653797612aca30acae",
+			"date": "2026-12-02T08:11:09Z"
+		}
+	],
+	"extracted": {
+		"url": "ghcr.io/vulsio/vuls-data-db:vuls-data-extracted-redhat-csaf"
+	}
+}
