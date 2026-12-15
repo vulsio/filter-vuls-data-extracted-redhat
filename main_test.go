@@ -95,6 +95,14 @@ func Test_formatBuild(t *testing.T) {
 			want: "filter-vuls-data-extracted-redhat (devel)",
 		},
 		{
+			name: "built without a checkout",
+			args: args{
+				info: &debug.BuildInfo{Main: debug.Module{Path: "filter-vuls-data-extracted-redhat", Version: "(devel)"}},
+				ok:   true,
+			},
+			want: "filter-vuls-data-extracted-redhat (devel)",
+		},
+		{
 			name: "built in a checkout",
 			args: args{
 				info: &debug.BuildInfo{Main: debug.Module{Path: "filter-vuls-data-extracted-redhat", Version: "v0.0.0-20261204030211-2ab0f071dafb"}},

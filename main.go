@@ -50,10 +50,6 @@ func filter(extractedDir, affectedRepositoryListPath, outputDir string) error {
 		return fmt.Errorf("unmarshal %s. err: %w", affectedRepositoryListPath, err)
 	}
 
-	if err := util.RemoveAll(outputDir); err != nil {
-		return fmt.Errorf("rm -rf %s. err: %w", outputDir, err)
-	}
-
 	srcf, err := os.Open(filepath.Join(extractedDir, "datasource.json"))
 	if err != nil {
 		return fmt.Errorf("open %s. err: %w", filepath.Join(extractedDir, "datasource.json"), err)
@@ -64,6 +60,8 @@ func filter(extractedDir, affectedRepositoryListPath, outputDir string) error {
 	// after the extractor's. Unknown members are refused: datasource.json is
 	// written back from what is decoded, so a member the vuls-data-update this
 	// is built with does not know would otherwise be dropped without a word.
+	// It is read before the output is cleared, which a refused file leaves as
+	// it was.
 	var ds datasourceTypes.DataSource
 	if err := json.UnmarshalRead(srcf, &ds, json.RejectUnknownMembers(true)); err != nil {
 		return fmt.Errorf("unmarshal %s. err: %w", filepath.Join(extractedDir, "datasource.json"), err)
@@ -72,6 +70,14 @@ func filter(extractedDir, affectedRepositoryListPath, outputDir string) error {
 		ds.Extracted = &repositoryTypes.Repository{}
 	}
 	ds.Extracted.Builds = append(ds.Extracted.Builds, build())
+
+	if err := util.RemoveAll(outputDir); err != nil {
+		return fmt.Errorf("rm -rf %s. err: %w", outputDir, err)
+	}
+
+	if err := os.MkdirAll(outputDir, 0755); err != nil {
+		return fmt.Errorf("mkdir -p %s. err: %w", outputDir, err)
+	}
 
 	if err := util.Write(filepath.Join(outputDir, "datasource.json"), ds, false); err != nil {
 		return fmt.Errorf("write %s. err: %w", filepath.Join(outputDir, "datasource.json"), err)
@@ -415,8 +421,9 @@ func build() string {
 // formatBuild names the filter with the version the Go toolchain recorded for
 // its module: a binary built in a checkout carries a pseudo-version naming the
 // commit, suffixed "+dirty" when the checkout had uncommitted changes or
-// untracked files. A build that recorded no version, such as `go run` or a
-// test binary, reads "(devel)", and a binary without build info "(unknown)".
+// untracked files, and one built without, such as by `go run` or `go test`,
+// the toolchain's "(devel)", which also stands in for an empty version. A
+// binary without build info reads "(unknown)".
 func formatBuild(info *debug.BuildInfo, ok bool) string {
 	switch {
 	case !ok:
