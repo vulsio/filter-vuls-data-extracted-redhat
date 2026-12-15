@@ -5,7 +5,10 @@
 		{
 			"url": "ghcr.io/vulsio/vuls-data-db:vuls-data-raw-redhat-csaf",
 			"commit": "69514f705abef5c67a216710035fffe2457b3c90",
-			"date": "2026-12-03T15:20:09Z"
+			"date": "2026-12-03T15:20:09Z",
+			"builds": [
+				"vuls-data-update v0.0.0-20261203121042-23d9b35c0f53"
+			]
 		},
 		{
 			"url": "ghcr.io/vulsio/vuls-data-db:vuls-data-raw-redhat-repository-to-cpe",
@@ -14,6 +17,10 @@
 		}
 	],
 	"extracted": {
-		"url": "ghcr.io/vulsio/vuls-data-db:vuls-data-extracted-redhat-csaf"
+		"url": "ghcr.io/vulsio/vuls-data-db:vuls-data-extracted-redhat-csaf",
+		"builds": [
+			"vuls-data-update v0.0.0-20261214103723-5046e37208f3",
+			"filter-vuls-data-extracted-redhat (devel)"
+		]
 	}
 }

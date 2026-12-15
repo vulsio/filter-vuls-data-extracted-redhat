@@ -2,7 +2,7 @@ module filter-vuls-data-extracted-redhat
 
 go 1.27.3
 
-require github.com/MaineK00n/vuls-data-update v0.0.0-20261203121042-23d9b35c0f53
+require github.com/MaineK00n/vuls-data-update v0.0.0-20261215015143-4fdfaf2ca462
 
 require (
 	github.com/MaineK00n/go-microsoft-version v0.0.0-20261029064356-a5b20527022c // indirect

@@ -4,10 +4,10 @@ import (
 	"cmp"
 	"encoding/json/v2"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"strings"
 
@@ -22,6 +22,8 @@ import (
 	segmentTypes "github.com/MaineK00n/vuls-data-update/pkg/extract/types/data/detection/segment"
 	vulnerabilityTypes "github.com/MaineK00n/vuls-data-update/pkg/extract/types/data/vulnerability"
 	vulnerabilityContentTypes "github.com/MaineK00n/vuls-data-update/pkg/extract/types/data/vulnerability/content"
+	datasourceTypes "github.com/MaineK00n/vuls-data-update/pkg/extract/types/datasource"
+	repositoryTypes "github.com/MaineK00n/vuls-data-update/pkg/extract/types/datasource/repository"
 	"github.com/MaineK00n/vuls-data-update/pkg/extract/util"
 )
 
@@ -58,18 +60,21 @@ func filter(extractedDir, affectedRepositoryListPath, outputDir string) error {
 	}
 	defer srcf.Close() //nolint:errcheck
 
-	if err := os.MkdirAll(outputDir, 0755); err != nil {
-		return fmt.Errorf("mkdir -p %s. err: %w", outputDir, err)
+	// The filter rewrites the extracted repository, so it names its own build
+	// after the extractor's. Unknown members are refused: datasource.json is
+	// written back from what is decoded, so a member the vuls-data-update this
+	// is built with does not know would otherwise be dropped without a word.
+	var ds datasourceTypes.DataSource
+	if err := json.UnmarshalRead(srcf, &ds, json.RejectUnknownMembers(true)); err != nil {
+		return fmt.Errorf("unmarshal %s. err: %w", filepath.Join(extractedDir, "datasource.json"), err)
 	}
-
-	dstf, err := os.Create(filepath.Join(outputDir, "datasource.json"))
-	if err != nil {
-		return fmt.Errorf("create %s. err: %w", filepath.Join(outputDir, "datasource.json"), err)
+	if ds.Extracted == nil {
+		ds.Extracted = &repositoryTypes.Repository{}
 	}
-	defer dstf.Close() //nolint:errcheck
+	ds.Extracted.Builds = append(ds.Extracted.Builds, build())
 
-	if _, err := io.Copy(dstf, srcf); err != nil {
-		return fmt.Errorf("copy %s to %s. err: %w", filepath.Join(extractedDir, "datasource.json"), filepath.Join(outputDir, "datasource.json"), err)
+	if err := util.Write(filepath.Join(outputDir, "datasource.json"), ds, false); err != nil {
+		return fmt.Errorf("write %s. err: %w", filepath.Join(outputDir, "datasource.json"), err)
 	}
 
 	if err := filepath.WalkDir(filepath.Join(extractedDir, "data"), func(path string, d fs.DirEntry, err error) error {
@@ -397,4 +402,28 @@ func compareTag(a, b segmentTypes.DetectionTag) int {
 		cmp.Compare(preference(a), preference(b)),
 		cmp.Compare(a, b),
 	)
+}
+
+// build returns "filter-vuls-data-extracted-redhat <version>", how the filter
+// names itself among the builds of the extracted repository in
+// datasource.json, as vuls-data-update names itself there.
+func build() string {
+	info, ok := debug.ReadBuildInfo()
+	return formatBuild(info, ok)
+}
+
+// formatBuild names the filter with the version the Go toolchain recorded for
+// its module: a binary built in a checkout carries a pseudo-version naming the
+// commit, suffixed "+dirty" when the checkout had uncommitted changes or
+// untracked files. A build that recorded no version, such as `go run` or a
+// test binary, reads "(devel)", and a binary without build info "(unknown)".
+func formatBuild(info *debug.BuildInfo, ok bool) string {
+	switch {
+	case !ok:
+		return "filter-vuls-data-extracted-redhat (unknown)"
+	case info.Main.Version == "":
+		return "filter-vuls-data-extracted-redhat (devel)"
+	default:
+		return fmt.Sprintf("filter-vuls-data-extracted-redhat %s", info.Main.Version)
+	}
 }
