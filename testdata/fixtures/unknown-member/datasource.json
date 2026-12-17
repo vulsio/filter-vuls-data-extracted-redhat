@@ -1,0 +1,11 @@
+{
+	"id": "redhat-vex",
+	"name": "RedHat Enterprise Linux CSAF VEX",
+	"extracted": {
+		"url": "ghcr.io/vulsio/vuls-data-db:vuls-data-extracted-redhat-vex",
+		"builds": [
+			"vuls-data-update v0.0.0-20261214103723-5046e37208f3"
+		],
+		"toolchain": "go1.27.3"
+	}
+}

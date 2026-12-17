@@ -12,5 +12,10 @@
 			"commit": "1923ac999aefd384450a5bc6b46c54271dac55a7",
 			"date": "2026-02-11T01:46:00Z"
 		}
-	]
+	],
+	"extracted": {
+		"builds": [
+			"filter-vuls-data-extracted-redhat v0.0.0-20261204030211-2ab0f071dafb"
+		]
+	}
 }

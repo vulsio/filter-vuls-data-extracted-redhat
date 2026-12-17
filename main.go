@@ -4,10 +4,10 @@ import (
 	"cmp"
 	"encoding/json/v2"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"strings"
 
@@ -22,6 +22,8 @@ import (
 	segmentTypes "github.com/MaineK00n/vuls-data-update/pkg/extract/types/data/detection/segment"
 	vulnerabilityTypes "github.com/MaineK00n/vuls-data-update/pkg/extract/types/data/vulnerability"
 	vulnerabilityContentTypes "github.com/MaineK00n/vuls-data-update/pkg/extract/types/data/vulnerability/content"
+	datasourceTypes "github.com/MaineK00n/vuls-data-update/pkg/extract/types/datasource"
+	repositoryTypes "github.com/MaineK00n/vuls-data-update/pkg/extract/types/datasource/repository"
 	"github.com/MaineK00n/vuls-data-update/pkg/extract/util"
 )
 
@@ -30,13 +32,16 @@ func main() {
 		fmt.Fprintln(os.Stderr, "[usage] go run main.go <vuls-data-update extracted redhat dir> <affected repository list json> <output dir>")
 		os.Exit(1)
 	}
-	if err := filter(os.Args[1], os.Args[2], os.Args[3]); err != nil {
+	if err := filter(os.Args[1], os.Args[2], os.Args[3], currentBuild()); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func filter(extractedDir, affectedRepositoryListPath, outputDir string) error {
+// filter writes to outputDir the data of extractedDir that the affected
+// repository list keeps, and its datasource.json with build, the filter's own,
+// appended to the builds of the extracted repository.
+func filter(extractedDir, affectedRepositoryListPath, outputDir, build string) error {
 	f, err := os.Open(affectedRepositoryListPath)
 	if err != nil {
 		return fmt.Errorf("open %s. err: %w", affectedRepositoryListPath, err)
@@ -48,28 +53,37 @@ func filter(extractedDir, affectedRepositoryListPath, outputDir string) error {
 		return fmt.Errorf("unmarshal %s. err: %w", affectedRepositoryListPath, err)
 	}
 
-	if err := util.RemoveAll(outputDir); err != nil {
-		return fmt.Errorf("rm -rf %s. err: %w", outputDir, err)
-	}
-
 	srcf, err := os.Open(filepath.Join(extractedDir, "datasource.json"))
 	if err != nil {
 		return fmt.Errorf("open %s. err: %w", filepath.Join(extractedDir, "datasource.json"), err)
 	}
 	defer srcf.Close() //nolint:errcheck
 
+	// The filter rewrites the extracted repository, so it names its own build
+	// after the extractor's. Unknown members are refused: datasource.json is
+	// written back from what is decoded, so a member the vuls-data-update this
+	// is built with does not know would otherwise be dropped without a word.
+	// It is read before the output is cleared, which a refused file leaves as
+	// it was.
+	var ds datasourceTypes.DataSource
+	if err := json.UnmarshalRead(srcf, &ds, json.RejectUnknownMembers(true)); err != nil {
+		return fmt.Errorf("unmarshal %s. err: %w", filepath.Join(extractedDir, "datasource.json"), err)
+	}
+	if ds.Extracted == nil {
+		ds.Extracted = &repositoryTypes.Repository{}
+	}
+	ds.Extracted.Builds = append(ds.Extracted.Builds, build)
+
+	if err := util.RemoveAll(outputDir); err != nil {
+		return fmt.Errorf("rm -rf %s. err: %w", outputDir, err)
+	}
+
 	if err := os.MkdirAll(outputDir, 0755); err != nil {
 		return fmt.Errorf("mkdir -p %s. err: %w", outputDir, err)
 	}
 
-	dstf, err := os.Create(filepath.Join(outputDir, "datasource.json"))
-	if err != nil {
-		return fmt.Errorf("create %s. err: %w", filepath.Join(outputDir, "datasource.json"), err)
-	}
-	defer dstf.Close() //nolint:errcheck
-
-	if _, err := io.Copy(dstf, srcf); err != nil {
-		return fmt.Errorf("copy %s to %s. err: %w", filepath.Join(extractedDir, "datasource.json"), filepath.Join(outputDir, "datasource.json"), err)
+	if err := util.Write(filepath.Join(outputDir, "datasource.json"), ds, false); err != nil {
+		return fmt.Errorf("write %s. err: %w", filepath.Join(outputDir, "datasource.json"), err)
 	}
 
 	if err := filepath.WalkDir(filepath.Join(extractedDir, "data"), func(path string, d fs.DirEntry, err error) error {
@@ -397,4 +411,29 @@ func compareTag(a, b segmentTypes.DetectionTag) int {
 		cmp.Compare(preference(a), preference(b)),
 		cmp.Compare(a, b),
 	)
+}
+
+// currentBuild returns "filter-vuls-data-extracted-redhat <version>" for this
+// binary, how the filter names itself among the builds of the extracted
+// repository in datasource.json, as vuls-data-update names itself there.
+func currentBuild() string {
+	info, ok := debug.ReadBuildInfo()
+	return formatBuild(info, ok)
+}
+
+// formatBuild names the filter with the version the Go toolchain recorded for
+// its module: a binary built in a checkout carries a pseudo-version naming the
+// commit, suffixed "+dirty" when the checkout had uncommitted changes or
+// untracked files, and one built without, such as by `go run` or `go test`,
+// the toolchain's "(devel)", which also stands in for an empty version. A
+// binary without build info reads "(unknown)".
+func formatBuild(info *debug.BuildInfo, ok bool) string {
+	switch {
+	case !ok:
+		return "filter-vuls-data-extracted-redhat (unknown)"
+	case info.Main.Version == "":
+		return "filter-vuls-data-extracted-redhat (devel)"
+	default:
+		return fmt.Sprintf("filter-vuls-data-extracted-redhat %s", info.Main.Version)
+	}
 }
