@@ -32,13 +32,16 @@ func main() {
 		fmt.Fprintln(os.Stderr, "[usage] go run main.go <vuls-data-update extracted redhat dir> <affected repository list json> <output dir>")
 		os.Exit(1)
 	}
-	if err := filter(os.Args[1], os.Args[2], os.Args[3]); err != nil {
+	if err := filter(os.Args[1], os.Args[2], os.Args[3], currentBuild()); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func filter(extractedDir, affectedRepositoryListPath, outputDir string) error {
+// filter writes to outputDir the data of extractedDir that the affected
+// repository list keeps, and its datasource.json with build, the filter's own,
+// appended to the builds of the extracted repository.
+func filter(extractedDir, affectedRepositoryListPath, outputDir, build string) error {
 	f, err := os.Open(affectedRepositoryListPath)
 	if err != nil {
 		return fmt.Errorf("open %s. err: %w", affectedRepositoryListPath, err)
@@ -69,7 +72,7 @@ func filter(extractedDir, affectedRepositoryListPath, outputDir string) error {
 	if ds.Extracted == nil {
 		ds.Extracted = &repositoryTypes.Repository{}
 	}
-	ds.Extracted.Builds = append(ds.Extracted.Builds, build())
+	ds.Extracted.Builds = append(ds.Extracted.Builds, build)
 
 	if err := util.RemoveAll(outputDir); err != nil {
 		return fmt.Errorf("rm -rf %s. err: %w", outputDir, err)
@@ -410,10 +413,10 @@ func compareTag(a, b segmentTypes.DetectionTag) int {
 	)
 }
 
-// build returns "filter-vuls-data-extracted-redhat <version>", how the filter
-// names itself among the builds of the extracted repository in
-// datasource.json, as vuls-data-update names itself there.
-func build() string {
+// currentBuild returns "filter-vuls-data-extracted-redhat <version>" for this
+// binary, how the filter names itself among the builds of the extracted
+// repository in datasource.json, as vuls-data-update names itself there.
+func currentBuild() string {
 	info, ok := debug.ReadBuildInfo()
 	return formatBuild(info, ok)
 }

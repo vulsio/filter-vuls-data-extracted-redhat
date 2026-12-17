@@ -15,7 +15,7 @@
 	],
 	"extracted": {
 		"builds": [
-			"filter-vuls-data-extracted-redhat (devel)"
+			"filter-vuls-data-extracted-redhat v0.0.0-20261204030211-2ab0f071dafb"
 		]
 	}
 }

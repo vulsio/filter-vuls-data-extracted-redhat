@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"runtime/debug"
 	"testing"
 
@@ -11,6 +13,7 @@ func Test_run(t *testing.T) {
 	type args struct {
 		extractedDir               string
 		affectedRepositoryListPath string
+		build                      string
 	}
 	tests := []struct {
 		name    string
@@ -23,6 +26,7 @@ func Test_run(t *testing.T) {
 			args: args{
 				extractedDir:               "./testdata/fixtures/vex",
 				affectedRepositoryListPath: "./testdata/fixtures/affected_repository_list.json",
+				build:                      "filter-vuls-data-extracted-redhat v0.0.0-20261204030211-2ab0f071dafb",
 			},
 			golden: "./testdata/golden/vex",
 		},
@@ -31,6 +35,7 @@ func Test_run(t *testing.T) {
 			args: args{
 				extractedDir:               "./testdata/fixtures/csaf",
 				affectedRepositoryListPath: "./testdata/fixtures/affected_repository_list.json",
+				build:                      "filter-vuls-data-extracted-redhat v0.0.0-20261204030211-2ab0f071dafb",
 			},
 			golden: "./testdata/golden/csaf",
 		},
@@ -39,6 +44,7 @@ func Test_run(t *testing.T) {
 			args: args{
 				extractedDir:               "./testdata/fixtures/unknown-member",
 				affectedRepositoryListPath: "./testdata/fixtures/affected_repository_list.json",
+				build:                      "filter-vuls-data-extracted-redhat v0.0.0-20261204030211-2ab0f071dafb",
 			},
 			wantErr: true,
 		},
@@ -51,15 +57,25 @@ func Test_run(t *testing.T) {
 				t.Fatalf("query unescape file tree %s. err: %v", tt.args.extractedDir, err)
 			}
 
+			// The output holds a file an earlier run left. A run that succeeds
+			// sweeps it, which the comparison with golden shows, and one that is
+			// refused leaves it as it was.
 			dir := t.TempDir()
-			err = filter(extractedDir, tt.args.affectedRepositoryListPath, dir)
+			if err := os.WriteFile(filepath.Join(dir, "earlier.json"), []byte("{}"), 0o644); err != nil {
+				t.Fatalf("write %s. err: %v", filepath.Join(dir, "earlier.json"), err)
+			}
+
+			err = filter(extractedDir, tt.args.affectedRepositoryListPath, dir, tt.args.build)
 			switch {
 			case err != nil && !tt.wantErr:
 				t.Error("unexpected error:", err)
 			case err == nil && tt.wantErr:
 				t.Error("expected error has not occurred")
 			case err != nil && tt.wantErr:
-				return
+				bs, err := os.ReadFile(filepath.Join(dir, "earlier.json"))
+				if err != nil || string(bs) != "{}" {
+					t.Errorf("earlier output not left as it was: %q, %v", bs, err)
+				}
 			default:
 				if err := utiltest.Diff(tt.golden, dir); err != nil {
 					t.Error("unexpected error:", err)

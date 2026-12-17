@@ -20,7 +20,7 @@
 		"url": "ghcr.io/vulsio/vuls-data-db:vuls-data-extracted-redhat-csaf",
 		"builds": [
 			"vuls-data-update v0.0.0-20261214103723-5046e37208f3",
-			"filter-vuls-data-extracted-redhat (devel)"
+			"filter-vuls-data-extracted-redhat v0.0.0-20261204030211-2ab0f071dafb"
 		]
 	}
 }
